@@ -181,9 +181,9 @@ label{display:grid;gap:4px;font-size:14px;font-weight:600}
 .logo img{display:block;height:calc(var(--h) * 200 / 174);width:auto;max-width:none;margin:calc(var(--h) * -13 / 174) 0 0 calc(var(--h) * -70 / 174)}
 .top .logo{--h:38px}.gbox .logo{--h:64px}
 @media(min-width:760px){.top .logo{--h:46px}}
-.foot{display:flex;align-items:center;justify-content:center;gap:10px;padding:28px 0 32px;margin-top:16px;border-top:1px solid var(--line);color:var(--mute);font-size:14px;font-weight:600}
+.foot{display:flex;align-items:center;justify-content:center;gap:10px;padding:28px 0 32px;margin-top:16px;border-top:1px solid var(--line);color:var(--mute);font-size:14px;font-weight:500;line-height:1.4}
 .foot .logo{--h:30px}
-.gbox .foot{margin-top:32px;justify-content:flex-start}
+.gbox .foot{margin-top:32px;justify-content:flex-start;font-weight:500;line-height:1.4}
 .gbox h1{font-size:28px;margin:24px 0 8px}.gbox>p{color:var(--mute);margin:0 0 20px}
 .gbox form{display:grid;gap:14px}.gbox .prim{width:100%;min-height:54px;font-size:17px;border-radius:14px}
 .gbox .seg{margin-bottom:18px}
@@ -208,7 +208,7 @@ body.app .toast{bottom:calc(var(--nav) + var(--sb) + 16px)}
 const NEED_VERSION=5;
 const LOGO_SRC=document.querySelector('.logo img').getAttribute('src');
 const logo=()=>`<span class="logo"><img src="${LOGO_SRC}" alt="Logo"></span>`;
-const footer=()=>`<footer class="foot">${logo()}<span>© KC</span></footer>`;
+const footer=()=>`<footer class="foot">${logo()}<span>Fillr is een app van de Krachtcentrale te Huizen&nbsp;©</span></footer>`;
 const API_URL='https://script.google.com/macros/s/AKfycbxDbvZM3GHvC4t8xLnhzI6w47w1ZE9n3-aXBAOqWog489Fk1ch1IJhc-VB7gbj5BS-WBQ/exec';
 /* ============================================================ */
 
@@ -277,7 +277,7 @@ function render(){
   else if(!access())A.innerHTML=gate();
   else{A.innerHTML=shell();if(S.view==='beheer'&&S.admin&&S.open.b.has('__pos')&&!S.pos&&!S.posAsked){S.posAsked=true;setTimeout(()=>send('posInfo'),0)}}
 }
-function gateBox(h,p,extra){return`<div class="gate"><div class="gbox"><div class="brand">${logo()}<span>Fillr<b></b></span></div>${h?`<h1>${h}</h1>`:''}${p?`<p>${p}</p>`:''}${extra}${footer()}</div></div>`}
+function gateBox(h,p,extra,foot){return`<div class="gate"><div class="gbox"><div class="brand">${logo()}<span>Fillr<b></b></span></div>${h?`<h1>${h}</h1>`:''}${p?`<p>${p}</p>`:''}${extra}${footer(foot)}</div></div>`}
 function login(){
   const t=S.authTab,li=t==='login';
   return gateBox(li?'Inloggen':'Account aanmaken',li?'Log in om te zien wat er bijgevuld moet worden.':'Een beheerder keurt je account goed voordat je erin kunt.',
