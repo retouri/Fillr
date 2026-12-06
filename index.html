@@ -205,7 +205,7 @@ body.app .toast{bottom:calc(var(--nav) + var(--sb) + 16px)}
    PLAK HIER DE URL VAN JE APPS SCRIPT WEB-APP
    (Implementeren > Implementaties beheren > Web-app-URL, eindigt op /exec)
    ============================================================ */
-const NEED_VERSION=4;
+const NEED_VERSION=5;
 const LOGO_SRC=document.querySelector('.logo img').getAttribute('src');
 const logo=()=>`<span class="logo"><img src="${LOGO_SRC}" alt="Logo"></span>`;
 const footer=()=>`<footer class="foot">${logo()}<span>© KC</span></footer>`;
@@ -249,7 +249,7 @@ async function call(action,data={}){
   if(!j.ok){if(j.auth){logoutLocal();throw new Error('Je bent uitgelogd. Log opnieuw in.')}throw new Error(j.error||'Er ging iets mis.')}
   return j;
 }
-function apply(j){if(j.me)S.me=j.me;S.ver=num(j.version);S.users=j.users||[];S.fridges=j.fridges||[];S.items=j.items||[];S.err='';if(!access())S.users=[]}
+function apply(j){if(j.me)S.me=j.me;S.ver=num(j.version);if(j.stamp)S.stamp=j.stamp;S.users=j.users||[];S.fridges=j.fridges||[];S.items=j.items||[];S.err='';if(!access())S.users=[]}
 // Wijzigingen gaan één voor één naar de server, in volgorde.
 function send(action,data,okMsg){
   writing++;
@@ -390,7 +390,7 @@ ${P.unmatched.length?`<h3>Nog niet gekoppeld</h3><p class="note">Deze artikelen 
 
 /* ---------- voorraad ---------- */
 const timers={};
-function bump(id,d){const i=S.items.find(x=>x.id===id);if(!i)return;S.pend[id]=Math.max(0,stock(i)+d);render();clearTimeout(timers[id]);timers[id]=setTimeout(flush,700)}
+function bump(id,d){const i=S.items.find(x=>x.id===id);if(!i)return;S.pend[id]=Math.max(0,stock(i)+d);render();clearTimeout(timers[id]);timers[id]=setTimeout(flush,400)}
 function flush(){
   const ids=Object.keys(S.pend);if(!ids.length)return;
   const batch=ids.map(id=>({id,stock:S.pend[id]}));
@@ -465,7 +465,22 @@ async function start(){
   render();
 }
 // Elke 15 seconden verversen, zodat je ziet wat collega's aanvullen.
-setInterval(()=>{if(document.visibilityState==='visible'&&S.phase==='app')refresh()},15000);
+// Live bijwerken: elke 2,5 seconde een lichte controle; alleen bij een wijziging alles ophalen.
+let pinging=false;
+async function ping(){
+  if(pinging||!S.token||S.phase!=='app'||document.visibilityState!=='visible'||writing||Object.keys(S.pend).length)return;
+  pinging=true;
+  try{
+    const r=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'ping'})});
+    const j=await r.json();
+    if(j.ok&&j.stamp&&j.stamp!==S.stamp)await refresh();
+    else if(S.err){S.err='';render()}
+  }catch(e){}
+  pinging=false;
+}
+setInterval(ping,2500);
+// Voor de zekerheid elke minuut alles verversen.
+setInterval(()=>{if(document.visibilityState==='visible'&&S.phase==='app')refresh()},60000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.phase==='app')refresh()});
 start();
 }
