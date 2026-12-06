@@ -197,6 +197,7 @@ body.app .toast{bottom:calc(var(--nav) + var(--sb) + 16px)}
    PLAK HIER DE URL VAN JE APPS SCRIPT WEB-APP
    (Implementeren > Implementaties beheren > Web-app-URL, eindigt op /exec)
    ============================================================ */
+const NEED_VERSION=4;
 const API_URL='https://script.google.com/macros/s/AKfycbxDbvZM3GHvC4t8xLnhzI6w47w1ZE9n3-aXBAOqWog489Fk1ch1IJhc-VB7gbj5BS-WBQ/exec';
 /* ============================================================ */
 
@@ -237,11 +238,11 @@ async function call(action,data={}){
   if(!j.ok){if(j.auth){logoutLocal();throw new Error('Je bent uitgelogd. Log opnieuw in.')}throw new Error(j.error||'Er ging iets mis.')}
   return j;
 }
-function apply(j){if(j.me)S.me=j.me;S.users=j.users||[];S.fridges=j.fridges||[];S.items=j.items||[];S.err='';if(!access())S.users=[]}
+function apply(j){if(j.me)S.me=j.me;S.ver=num(j.version);S.users=j.users||[];S.fridges=j.fridges||[];S.items=j.items||[];S.err='';if(!access())S.users=[]}
 // Wijzigingen gaan één voor één naar de server, in volgorde.
 function send(action,data,okMsg){
   writing++;
-  const p=queue.then(async()=>{try{const j=await call(action,data);apply(j);if(j.tempPw)S.temp={name:j.tempFor,pw:j.tempPw};if(j.pos)S.pos=j.pos;if(j.test)toast(j.test.processed?'Testverkoop verwerkt: voorraad aangepast':'Onbekend kassa-artikel: koppel het eerst aan een product');if(okMsg)toast(okMsg);return true}catch(e){toast(e.message||'Opslaan mislukt. Controleer je verbinding.');return false}finally{writing--}});
+  const p=queue.then(async()=>{try{if(action==='posInfo')S.posErr='';const j=await call(action,data);apply(j);if(j.tempPw)S.temp={name:j.tempFor,pw:j.tempPw};if(j.pos)S.pos=j.pos;if(j.test)toast(j.test.processed?'Testverkoop verwerkt: voorraad aangepast':'Onbekend kassa-artikel: koppel het eerst aan een product');if(okMsg)toast(okMsg);return true}catch(e){const m=e.message==='Onbekende actie.'?'De Apps Script-code is nog de oude versie. Implementeer een nieuwe versie.':(e.message==='Failed to fetch'?'Geen verbinding met de server.':e.message)||'Opslaan mislukt.';if(action==='posInfo'||action==='testSale')S.posErr=m;toast(m);return false}finally{writing--}});
   queue=p.then(()=>{},()=>{});
   return p.then(r=>{render();return r});
 }
@@ -302,7 +303,7 @@ function shell(){
 <div class="who"><span class="txt"><span class="nm2">${esc(me.name)}</span><br>${esc(me.role)}${S.admin?' · Beheerder':''}</span><button class="av" data-act="menu" aria-label="Account" aria-expanded="${!!S.menu}">${esc(ini)}</button></div></div>
 ${S.menu?`<div class="menu"><p><b>${esc(me.name)}</b>${esc(me.role)}${S.admin?' · Beheerder':''}<br>${esc(me.email)}</p><button data-act="logout">Uitloggen</button></div>`:''}</header>
 <nav class="tabs" aria-label="Weergave">${tabs.map(([k,l])=>`<button data-act="view" data-v="${k}"${S.view===k?' aria-current="page"':''}>${ICONS[k]}<span>${l}</span>${badge(k)}</button>`).join('')}</nav>
-<div class="wrap">${S.err?`<div class="warn">${esc(S.err)}</div>`:''}${v}</div>`;
+<div class="wrap">${S.err?`<div class="warn">${esc(S.err)}</div>`:''}${S.admin&&S.ver<NEED_VERSION?`<div class="warn"><b>Je Apps Script-code is verouderd.</b> Plak de nieuwe Code.txt in Apps Script, sla op en kies Implementeren → Implementaties beheren → potloodje → Versie: Nieuwe versie → Implementeren.</div>`:''}${v}</div>`;
 }
 function overzicht(){
   const fr=fridges(),all=S.items.map(lv);
@@ -359,10 +360,11 @@ function posCard(){
   const open=S.open.b.has('__pos'),P=S.pos;
   const sub=P?`${P.linked} van ${P.total} producten gekoppeld${P.last?' · laatste verkoop '+esc(ago(P.last)):' · nog geen verkopen ontvangen'}`:'Verkopen uit unTill verwerken';
   let body='';
-  if(open&&!P)body='<div class="spin"></div>';
+  if(open&&S.posErr)body=`<div class="warn">${esc(S.posErr)}</div><p><button class="ghost" data-act="posrefresh">Opnieuw proberen</button></p>`;
+  else if(open&&!P)body='<div class="spin"></div>';
   else if(open){
     const names=[...new Set(S.items.flatMap(i=>str(i.posName,120).split(/[;,]/).map(x=>x.trim()).filter(Boolean)))];
-    body=`<p class="note">Vul bij elk product het <b>Kassa-artikel</b> in, precies zoals het in unTill heet. Meerdere namen scheid je met een puntkomma. Elke verkoop gaat dan automatisch van de voorraad af.</p>
+    body=`<p class="note">Vul bij elk product het <b>Kassa-artikel</b> in, precies zoals het in unTill heet. Meerdere namen scheid je met een puntkomma. Leeg gelaten? Dan zoekt Fillr op de productnaam. Elke verkoop gaat dan automatisch van de voorraad af.</p>
 <div class="kv"><span>Adres</span><code>${esc(API_URL)}</code><button class="ghost" data-act="copy" data-v="url">Kopieer</button></div>
 <div class="kv"><span>Kassasleutel</span><code>${S.showKey?esc(P.key):'••••••••••••••••'}</code><button class="ghost" data-act="showkey">${S.showKey?'Verberg':'Toon'}</button><button class="ghost" data-act="copy" data-v="key">Kopieer</button></div>
 <p class="note">Geef het adres en de sleutel alleen aan degene die de koppeling met unTill maakt. <button class="lnk danger" data-act="newkey">${S.confirm==='newkey'?'Zeker? De oude sleutel werkt dan niet meer':'Nieuwe sleutel maken'}</button></p>
