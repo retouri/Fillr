@@ -41,7 +41,8 @@ button:disabled{opacity:.3;cursor:default}
 /* kop en navigatie */
 .top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(16px);backdrop-filter:saturate(1.6) blur(16px);border-bottom:1px solid var(--line);padding-top:var(--st)}
 .top .wrap{display:flex;align-items:center;gap:12px;min-height:56px}
-.brand{font-size:26px;display:flex;align-items:center;gap:10px}.brand>span:not(.logo){display:flex;align-items:baseline;gap:2px}.brand b{width:8px;height:8px;border-radius:50%;background:var(--red);display:inline-block}
+.brand{font-size:26px;display:flex;align-items:center;gap:10px}.brand.home{padding:0;min-height:0;background:none;border-radius:8px;color:inherit}
+.brand>span:not(.logo){display:flex;align-items:baseline;gap:2px}.brand b{width:8px;height:8px;border-radius:50%;background:var(--red);display:inline-block}
 .who{margin-inline-start:auto;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute);text-align:end;line-height:1.3}
 @media(max-width:1099px){.who .txt{display:none}}
 .who .nm2{color:var(--ink);font-weight:600;font-size:14px}
@@ -129,6 +130,24 @@ button:disabled{opacity:.3;cursor:default}
 .sales>div:first-child{border-top:0}.sales small{display:block;font-size:12px;color:var(--mute)}
 .sales b{font-variant-numeric:tabular-nums;white-space:nowrap}.sales .unk span{color:var(--red)}
 .lnk.danger{color:var(--red);margin:0;min-height:0}
+.tag.adm{background:var(--ink);color:var(--bg)}.tag.bld{background:var(--red);color:#fff}
+.person .tag{margin-inline-start:4px;vertical-align:2px}
+.lhead{display:grid;gap:10px;margin-bottom:18px}.lhead h1{font-size:clamp(28px,6vw,40px)}.lhead .note{margin:6px 0 0}
+.lsum{margin:0;font-size:15px;color:var(--mute)}.lsum b{color:var(--ink);font-size:22px;font-stretch:112%}
+.lact{display:flex;flex-wrap:wrap;gap:8px}.lact button{min-height:40px}
+.li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.li b{font-weight:650;overflow-wrap:anywhere}.li.dn b{text-decoration:line-through;color:var(--mute)}
+.chk{width:44px;height:44px;padding:0;border-radius:12px;border:2px solid var(--line);display:grid;place-items:center}
+.chk svg{width:22px;height:22px;fill:none;stroke:transparent;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.chk[aria-pressed=true]{background:var(--ink);border-color:var(--ink)}.chk[aria-pressed=true] svg{stroke:var(--bg)}
+.lq{min-width:30px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
+.li .step{width:40px;height:40px;background:var(--card)}.li .x{width:36px;padding:0;color:var(--mute);font-size:22px}
+.lempty{background:var(--card);border-radius:20px;padding:20px;margin-bottom:8px}.lempty p{margin:0}
+.ladd{display:grid;gap:10px;margin-top:24px}.ladd>h2{font-size:22px}
+.pick{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:start;border-top:1px solid var(--line);border-radius:0;padding:0 4px;min-height:48px;font-weight:600}
+.pick span:last-child{color:var(--mute);font-size:14px;white-space:nowrap}.pick.on span:last-child{color:var(--ink);font-weight:800}
+.ladd .fr2.open{padding-bottom:6px}
+.boom{position:fixed;inset:0;pointer-events:none;z-index:30;overflow:hidden}.boom img{position:absolute;left:0;top:0;will-change:transform,opacity}
 .add-it{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 @media(min-width:760px){.hero{padding:36px 0 24px;gap:8px 28px;align-items:end}.legend{grid-column:2}.seg{width:auto;display:inline-flex}.seg button{padding:0 20px}.bar-row{top:69px}.fr{padding:20px 20px 8px}}
 </style>
@@ -205,7 +224,7 @@ body.app .toast{bottom:calc(var(--nav) + var(--sb) + 16px)}
    PLAK HIER DE URL VAN JE APPS SCRIPT WEB-APP
    (Implementeren > Implementaties beheren > Web-app-URL, eindigt op /exec)
    ============================================================ */
-const NEED_VERSION=5;
+const NEED_VERSION=6;
 const LOGO_SRC=document.querySelector('.logo img').getAttribute('src');
 const logo=()=>`<span class="logo"><img src="${LOGO_SRC}" alt="Logo"></span>`;
 const footer=()=>`<footer class="foot">${logo()}<span>Fillr is een app van de Krachtcentrale te Huizen&nbsp;©</span></footer>`;
@@ -213,7 +232,7 @@ const API_URL='https://script.google.com/macros/s/AKfycbxDbvZM3GHvC4t8xLnhzI6w47
 /* ============================================================ */
 
 const A=document.getElementById('app');
-const VIEWS=['overzicht','bijvullen','team','beheer'];
+const VIEWS=['overzicht','bijvullen','lijstje','team','beheer'];
 const ROLES=['Keuken','Bar','Bediening','Afwas','Leiding'];
 const configured=/^https:\/\/script\.google\.com\//.test(API_URL);
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
@@ -236,7 +255,7 @@ function ago(ts){if(!ts)return'';const m=(Date.now()-ts)/6e4;if(m<1)return'zojui
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3000)}
 const CHEV='<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 const loadSet=k=>{try{return new Set(JSON.parse(store.get(k)||'[]'))}catch(e){return new Set()}};
-S.open={o:loadSet('fillr-open-o'),b:loadSet('fillr-open-b')};
+S.open={o:loadSet('fillr-open-o'),b:loadSet('fillr-open-b'),l:loadSet('fillr-open-l')};
 const saveOpen=k=>store.set('fillr-open-'+k,JSON.stringify([...S.open[k]]));
 const access=()=>!!(S.me&&S.me.status==='approved');
 const logoutBtn='<p><button class="ghost" data-act="logout">Uitloggen</button></p>';
@@ -249,7 +268,7 @@ async function call(action,data={}){
   if(!j.ok){if(j.auth){logoutLocal();throw new Error('Je bent uitgelogd. Log opnieuw in.')}throw new Error(j.error||'Er ging iets mis.')}
   return j;
 }
-function apply(j){if(j.me)S.me=j.me;S.ver=num(j.version);if(j.stamp)S.stamp=j.stamp;S.users=j.users||[];S.fridges=j.fridges||[];S.items=j.items||[];S.err='';if(!access())S.users=[]}
+function apply(j){if(j.me)S.me=j.me;S.ver=num(j.version);if(j.stamp)S.stamp=j.stamp;S.users=j.users||[];if(S.list===undefined&&Array.isArray(j.list))S.list=j.list;S.fridges=j.fridges||[];S.items=j.items||[];S.err='';if(!access())S.users=[]}
 // Wijzigingen gaan één voor één naar de server, in volgorde.
 function send(action,data,okMsg){
   writing++;
@@ -262,7 +281,7 @@ async function refresh(){
   try{apply(await call('state'))}catch(e){if(S.token)S.err='Kan de server niet bereiken. Gegevens kunnen verouderd zijn.'}
   render();
 }
-function logoutLocal(){S.token=null;store.set('fillr-token',null);S.me=undefined;S.users=[];S.fridges=[];S.items=[];S.phase='out';render()}
+function logoutLocal(){S.list=undefined;S.prevTotal=undefined;S.token=null;store.set('fillr-token',null);S.me=undefined;S.users=[];S.fridges=[];S.items=[];S.phase='out';render()}
 
 /* ---------- schermen ---------- */
 function render(){
@@ -275,7 +294,7 @@ function render(){
   else if(S.phase==='out')A.innerHTML=login();
   else if(S.phase==='offline')A.innerHTML=gateBox('Geen verbinding','Fillr kan de server nu niet bereiken. Controleer je internet en probeer het opnieuw.','<p><button class="prim" data-act="retry">Opnieuw proberen</button></p>'+logoutBtn);
   else if(!access())A.innerHTML=gate();
-  else{A.innerHTML=shell();if(S.view==='beheer'&&S.admin&&S.open.b.has('__pos')&&!S.pos&&!S.posAsked){S.posAsked=true;setTimeout(()=>send('posInfo'),0)}}
+  else{A.innerHTML=shell();const tot=S.items.reduce((a,i)=>a+lv(i).need,0);if(S.prevTotal>0&&tot===0&&S.items.length)boom();S.prevTotal=tot;if(S.view==='beheer'&&S.admin&&S.open.b.has('__pos')&&!S.pos&&!S.posAsked){S.posAsked=true;setTimeout(()=>send('posInfo'),0)}}
 }
 function gateBox(h,p,extra,foot){return`<div class="gate"><div class="gbox"><div class="brand">${logo()}<span>Fillr<b></b></span></div>${h?`<h1>${h}</h1>`:''}${p?`<p>${p}</p>`:''}${extra}${footer(foot)}</div></div>`}
 function login(){
@@ -298,19 +317,20 @@ function signFields(r){return`<label>Naam<input name="name" required maxlength="
 const ICONS={
   overzicht:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="18" rx="2"/><rect x="14" y="3" width="7" height="10" rx="2"/><path d="M14 17h7M14 21h4"/></svg>',
   bijvullen:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>',
+  lijstje:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>',
   team:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.7-3.6 3.3-5.5 6.5-5.5s5.8 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.7 2.5 3 5.2"/></svg>',
   beheer:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>'
 };
 function shell(){
   const pending=S.reqs.filter(r=>r.status==='pending').length;
-  const tabs=[['overzicht','Overzicht'],['bijvullen','Bijvullijst'],...(S.admin?[['team','Team'],['beheer','Beheer']]:[])];
+  const tabs=[['overzicht','Overzicht'],['bijvullen','Bijvullijst'],['lijstje','Los lijstje'],['team','Team'],...(S.admin?[['beheer','Beheer']]:[])];
   if(!tabs.some(t=>t[0]===S.view))S.view='overzicht';
   const me=S.me;
-  const v={overzicht,bijvullen,team,beheer}[S.view]();
+  const v={overzicht,bijvullen,lijstje,team,beheer}[S.view]();
   const todoN=S.items.reduce((a,i)=>a+lv(i).need,0);
   const badge=k=>k==='team'&&pending?`<span class="cnt">${pending}</span>`:k==='bijvullen'&&todoN?`<span class="cnt">${todoN}</span>`:'';
   const ini=str(me.name).split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
-  return`<header class="top"><div class="wrap"><div class="brand">${logo()}<span>Fillr<b></b></span></div>
+  return`<header class="top"><div class="wrap"><button class="brand home" data-act="view" data-v="overzicht" aria-label="Naar het overzicht">${logo()}<span>Fillr<b></b></span></button>
 <div class="who"><span class="txt"><span class="nm2">${esc(me.name)}</span><br>${esc(me.role)}${S.admin?' · Beheerder':''}</span><button class="av" data-act="menu" aria-label="Account" aria-expanded="${!!S.menu}">${esc(ini)}</button></div></div>
 ${S.menu?`<div class="menu"><p><b>${esc(me.name)}</b>${esc(me.role)}${S.admin?' · Beheerder':''}<br>${esc(me.email)}</p><button data-act="logout">Uitloggen</button></div>`:''}</header>
 <nav class="tabs" aria-label="Weergave">${tabs.map(([k,l])=>`<button data-act="view" data-v="${k}"${S.view===k?' aria-current="page"':''}>${ICONS[k]}<span>${l}</span>${badge(k)}</button>`).join('')}</nav>
@@ -347,15 +367,80 @@ function bijvullen(){
   if(!groups.length)return`<div class="allfull"><div class="big">0</div><h1>Niets bij te vullen</h1><p class="note">Alle koelkasten zijn op streefvoorraad.</p></div>`;
   return`<div class="list">${groups.map(([f,its])=>`<section class="grp"><h2>${esc(f.name)}</h2>${its.sort((a,b)=>lv(a).r-lv(b).r).map(i=>{const x=lv(i);return`<div class="todo ${x.l}"><div class="n">+${x.need}<small>stuks</small></div><div><b>${esc(i.name)}</b><p>${x.s} van ${x.t} aanwezig</p></div><button class="done" data-act="full" data-id="${esc(i.id)}">Aangevuld</button></div>`}).join('')}</section>`).join('')}</div>`;
 }
+const badges=m=>`${m.builder?'<span class="tag bld">Appbouwer</span>':''}${m.admin?'<span class="tag adm">Beheerder</span>':''}${m.id===S.me.id?'<span class="tag">Jij</span>':''}`;
+const roleSel=m=>`<select class="rsel" aria-label="Functie van ${esc(m.name)}" data-role="1" data-id="${esc(m.id)}">${ROLES.map(x=>`<option${m.role===x?' selected':''}>${x}</option>`).join('')}</select>`;
 function team(){
+  const mem=[...S.members].sort((a,b)=>(b.builder-a.builder)||(b.admin-a.admin)||byName(a,b));
+  if(!S.admin){
+    return`<div class="panel"><section><h2>Team (${mem.length})</h2><div class="card">${mem.map(m=>`<div class="person"><div><b>${esc(m.name)}</b> ${badges(m)}<p>${esc(m.role)}</p></div></div>`).join('')}</div>
+<p class="note">Vragen over je account? Stap naar een beheerder.</p></section></div>`;
+  }
   const rq=S.reqs.filter(r=>r.status==='pending').sort((a,b)=>num(a.createdAt)-num(b.createdAt)),rj=S.reqs.filter(r=>r.status==='rejected');
-  const mem=[...S.members].sort(byName);
+  const locked=m=>m.builder&&!S.me.builder;
   return`<div class="panel">${S.temp?`<section class="card" style="border:2px solid var(--ink)"><h2>Nieuw wachtwoord voor ${esc(S.temp.name)}</h2><p class="big" style="font-size:40px;user-select:all">${esc(S.temp.pw)}</p><p class="note">Geef dit door aan ${esc(S.temp.name)}. Het wordt maar één keer getoond.</p><p><button class="ghost" data-act="copypw">Kopiëren</button> <button class="ghost" data-act="closepw" style="border:0">Sluiten</button></p></section>`:''}
-<section><h2>Aanvragen${rq.length?` (${rq.length})`:''}</h2><div class="card">${rq.map(r=>`<div class="person"><div><b>${esc(r.name)}</b><p>${esc(r.email)} · ${esc(ago(r.createdAt))}</p></div><select class="rsel" aria-label="Functie van ${esc(r.name)}" data-role="1" data-id="${esc(r.id)}">${ROLES.map(r=>`<option${r.role===r?' selected':''}>${r}</option>`).join('')}</select><button class="ok-b" data-act="approve" data-id="${esc(r.id)}">Goedkeuren</button><button class="no-b" data-act="reject" data-id="${esc(r.id)}">Afwijzen</button></div>`).join('')||'<p class="empty">Geen openstaande aanvragen.</p>'}</div></section>
-<section><h2>Team (${mem.length})</h2><div class="card">${mem.map(m=>`<div class="person"><div><b>${esc(m.name)}</b> ${m.admin?'<span class="tag">Beheerder</span>':''}<p>${esc(m.email)}</p></div><select class="rsel" aria-label="Functie van ${esc(m.name)}" data-role="1" data-id="${esc(m.id)}">${ROLES.map(r=>`<option${m.role===r?' selected':''}>${r}</option>`).join('')}</select>${m.id===S.me.id?'<span class="tag">Jij</span>':`<button class="ghost" data-act="toggleAdmin" data-id="${esc(m.id)}">${m.admin?'Geen beheerder':'Maak beheerder'}</button><button data-act="resetPw" data-id="${esc(m.id)}">${S.confirm==='pw'+m.id?'Zeker?':'Nieuw wachtwoord'}</button><button class="danger" data-act="remove" data-id="${esc(m.id)}">${S.confirm==='remove'+m.id?'Zeker? Tik nogmaals':'Verwijderen'}</button>`}</div>`).join('')}</div>
-<p class="note">Pas de functie aan met het keuzemenu, ook die van jezelf. Beheerders keuren accounts goed en richten koelkasten in. Teamleden tellen en vullen bij. Alles staat ook in je Google Sheet.</p></section>
+<section><h2>Aanvragen${rq.length?` (${rq.length})`:''}</h2><div class="card">${rq.map(r=>`<div class="person"><div><b>${esc(r.name)}</b><p>${esc(r.email)} · ${esc(ago(r.createdAt))}</p></div>${roleSel(r)}<button class="ok-b" data-act="approve" data-id="${esc(r.id)}">Goedkeuren</button><button class="no-b" data-act="reject" data-id="${esc(r.id)}">Afwijzen</button></div>`).join('')||'<p class="empty">Geen openstaande aanvragen.</p>'}</div></section>
+<section><h2>Team (${mem.length})</h2><div class="card">${mem.map(m=>`<div class="person"><div><b>${esc(m.name)}</b> ${badges(m)}<p>${locked(m)?esc(m.role)+' · ':''}${esc(m.email)}</p></div>${locked(m)?'':roleSel(m)}${m.id===S.me.id||locked(m)?'':`<button class="ghost" data-act="toggleAdmin" data-id="${esc(m.id)}">${m.admin?'Geen beheerder':'Maak beheerder'}</button><button data-act="resetPw" data-id="${esc(m.id)}">${S.confirm==='pw'+m.id?'Zeker?':'Nieuw wachtwoord'}</button><button class="danger" data-act="remove" data-id="${esc(m.id)}">${S.confirm==='remove'+m.id?'Zeker? Tik nogmaals':'Verwijderen'}</button>`}</div>`).join('')}</div>
+<p class="note">Pas de functie aan met het keuzemenu, ook die van jezelf. Iedereen in het team ziet wie beheerder is. Beheerders keuren accounts goed en richten koelkasten in.</p></section>
 ${rj.length?`<section><h2>Afgewezen</h2><div class="card">${rj.map(r=>`<div class="person"><div><b>${esc(r.name)}</b><p>${esc(r.role)} · ${esc(r.email)}</p></div><button class="ok-b" data-act="approve" data-id="${esc(r.id)}">Toch goedkeuren</button></div>`).join('')}</div></section>`:''}</div>`;
 }
+
+/* ---------- feest: logo-confetti als alles is bijgevuld ---------- */
+let boomSrc=null;
+function boomImg(cb){
+  if(boomSrc)return cb(boomSrc);
+  const im=new Image();
+  im.onload=()=>{try{
+    // Het originele logo, alleen het beeldmerk uitgesneden en de witte achtergrond doorzichtig gemaakt.
+    const x=70,y=13,w=60,h=174,c=document.createElement('canvas');c.width=w*2;c.height=h*2;
+    const g=c.getContext('2d');g.drawImage(im,x,y,w,h,0,0,w*2,h*2);
+    const d=g.getImageData(0,0,c.width,c.height),p=d.data;
+    for(let k=0;k<p.length;k+=4){const v=(p[k]+p[k+1]+p[k+2])/3;p[k+3]=v>215?0:v>110?Math.round((215-v)/105*255):255}
+    g.putImageData(d,0,0);boomSrc=c.toDataURL('image/png');cb(boomSrc);
+  }catch(e){}};
+  im.src=LOGO_SRC;
+}
+function boom(){
+  toast('Alles is bijgevuld!');
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  boomImg(src=>{
+    const box=document.createElement('div');box.className='boom';box.setAttribute('aria-hidden','true');document.body.appendChild(box);
+    const W=innerWidth,H=innerHeight,N=W<600?34:54,ps=[];
+    for(let n=0;n<N;n++){
+      const el=document.createElement('img');el.src=src;el.alt='';const sz=14+Math.random()*22;el.style.width=sz+'px';box.appendChild(el);
+      const a=-Math.PI/2+(Math.random()-.5)*Math.PI*1.1,v=(W<600?11:14)+Math.random()*(W<600?9:12);
+      ps.push({el,x:W/2,y:H*.62,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:Math.random()*360,vr:(Math.random()-.5)*18,sz});
+    }
+    const t0=performance.now(),T=2600;
+    function step(t){
+      const e=t-t0;
+      for(const q of ps){q.vy+=.38;q.vx*=.99;q.x+=q.vx;q.y+=q.vy;q.r+=q.vr;
+        q.el.style.transform=`translate(${q.x-q.sz/2}px,${q.y}px) rotate(${q.r}deg)`;q.el.style.opacity=e>T-700?Math.max(0,(T-e)/700):1}
+      if(e<T)requestAnimationFrame(step);else box.remove();
+    }
+    requestAnimationFrame(step);
+  });
+}
+
+/* ---------- los lijstje ---------- */
+function lijstje(){
+  const L=S.list||[],fr=fridges();
+  const fname=id=>{const f=S.fridges.find(x=>x.id===id);return f?f.name:'Overig'};
+  const groups=[...fr.map(f=>[f.id,f.name]),['','Overig']].map(([id,n])=>[id,n,L.filter(x=>(S.fridges.some(f=>f.id===x.f)?x.f:'')===id)]).filter(g=>g[2].length);
+  const done=L.filter(x=>x.d).length,tot=L.reduce((a,x)=>a+(x.d?0:num(x.q)),0);
+  const inList=id=>L.find(x=>x.i===id);
+  const list=L.length?groups.map(([id,n,xs])=>`<section class="grp"><h2>${esc(n)}</h2>${xs.map(x=>`<div class="li${x.d?' dn':''}"><button class="chk" data-act="lchk" data-id="${esc(x.k)}" aria-pressed="${!!x.d}" aria-label="${x.d?'Niet meer afgevinkt':'Afvinken'}: ${esc(x.n)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button><b>${esc(x.n)}</b><div class="ctl"><button class="step" data-act="lq" data-d="-1" data-id="${esc(x.k)}" aria-label="Minder">−</button><span class="lq">${num(x.q)}</span><button class="step" data-act="lq" data-d="1" data-id="${esc(x.k)}" aria-label="Meer">+</button><button class="x" data-act="ldel" data-id="${esc(x.k)}" aria-label="Weghalen">×</button></div></div>`).join('')}</section>`).join(''):`<div class="lempty"><p><b>Je lijstje is nog leeg.</b></p><p class="note">Tik hieronder op een product om het toe te voegen, of neem in één keer alles van de bijvullijst over.</p></div>`;
+  return`<div class="list"><section class="lhead"><div><h1>Los lijstje</h1><p class="note">Je eigen lijstje om bij te vullen, los van de voorraad in Fillr. Alleen jij ziet het.</p></div>
+${L.length?`<p class="lsum"><b>${tot}</b> stuks te doen${done?` · ${done} afgevinkt`:''}</p>`:''}
+<div class="lact"><button class="ghost" data-act="lfrom">Neem bijvullijst over</button>${done?'<button class="ghost" data-act="lclean">Afgevinkt weghalen</button>':''}${L.length?`<button class="danger" data-act="lclear">${S.confirm==='lclear'?'Zeker? Tik nogmaals':'Leegmaken'}</button>`:''}</div></section>
+${list}
+<section class="ladd"><h2>Toevoegen</h2>${fr.map(f=>{const open=S.open.l.has(f.id),its=itemsOf(f.id);return`<div class="card fr2${open?' open':''}"><button class="fh" data-act="tog" data-s="l" data-id="${esc(f.id)}" aria-expanded="${open}"><span><h2>${esc(f.name)}</h2><span class="sub">${its.length} ${its.length===1?'product':'producten'}</span></span>${CHEV}</button>${open?its.map(i=>{const x=inList(i.id);return`<button class="pick${x?' on':''}" data-act="ladd" data-id="${esc(i.id)}"><span>${esc(i.name)}</span><span>${x?`${num(x.q)} op lijstje · +1`:'+ Toevoegen'}</span></button>`}).join('')||'<p class="empty">Nog geen producten.</p>':''}</div>`}).join('')}
+<form class="card form" data-form="lfree"><label>Iets anders<input name="name" required maxlength="60" placeholder="Bijv. citroenen"></label><label>Koelkast<select name="f"><option value="">Overig</option>${fr.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}</select></label><label>Aantal<input name="q" type="number" min="1" inputmode="numeric" value="1"></label><button class="ghost">+ Toevoegen</button></form></section></div>`;
+}
+let listT=null;
+function setList(L){S.list=L;render();clearTimeout(listT);listT=setTimeout(()=>send('saveList',{list:S.list}),800)}
+const lkey=()=>'k'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function laddItem(id,q){const it=S.items.find(i=>i.id===id);if(!it)return;const L=[...(S.list||[])];const x=L.find(y=>y.i===id);if(x){x.q=num(x.q)+q;x.d=false}else L.push({k:lkey(),f:it.fridgeId,i:it.id,n:it.name,q,d:false});setList(L)}
+
 function beheer(){
   const fr=fridges(),all=fr.length&&fr.every(f=>S.open.b.has(f.id));
   return`<div class="panel"><section class="card"><h2>Koelkast toevoegen</h2><form class="form" data-form="fridge"><label>Naam<input name="name" required maxlength="40" placeholder="Bijv. Bar onder"></label><button class="prim">Toevoegen</button></form></section>
@@ -411,6 +496,13 @@ document.addEventListener('click',async e=>{
   if(act==='view'){if(S.view===b.dataset.v){scrollTo({top:0,behavior:'smooth'});return}location.hash=b.dataset.v;S.view=b.dataset.v;render();scrollTo(0,0);return}
   if(act==='tog'){const set=S.open[b.dataset.s];set.has(id)?set.delete(id):set.add(id);saveOpen(b.dataset.s);render();if(id==='__pos'&&set.has(id))send('posInfo');return}
   if(act==='togall'){const k=b.dataset.s,set=S.open[k],fr=fridges(),all=fr.every(f=>set.has(f.id));fr.forEach(f=>all?set.delete(f.id):set.add(f.id));saveOpen(k);render();return}
+  if(act==='ladd')return laddItem(id,1);
+  if(act==='lchk'){setList((S.list||[]).map(x=>x.k===id?{...x,d:!x.d}:x));return}
+  if(act==='lq'){setList((S.list||[]).map(x=>x.k===id?{...x,q:Math.max(1,num(x.q)+num(b.dataset.d))}:x));return}
+  if(act==='ldel'){setList((S.list||[]).filter(x=>x.k!==id));return}
+  if(act==='lclean'){setList((S.list||[]).filter(x=>!x.d));return}
+  if(act==='lclear'){if(ask('lclear'))setList([]);return}
+  if(act==='lfrom'){let n=0;S.items.forEach(i=>{const x=lv(i);if(x.need>0){const L=S.list||[];const e=L.find(y=>y.i===i.id);if(e){if(num(e.q)<x.need||e.d){e.q=Math.max(num(e.q),x.need);e.d=false;n++}}else{L.push({k:lkey(),f:i.fridgeId,i:i.id,n:i.name,q:x.need,d:false});S.list=L;n++}}});setList([...(S.list||[])]);toast(n?`${n} ${n===1?'product':'producten'} overgenomen`:'Niets bij te vullen');return}
   if(act==='filter'){if(b.dataset.v==='need')fridges().forEach(f=>{if(itemsOf(f.id).some(i=>lv(i).need>0))S.open.o.add(f.id)});S.filter=b.dataset.v;render();return}
   if(act==='inc')return bump(id,1);
   if(act==='dec')return bump(id,-1);
@@ -439,6 +531,7 @@ document.addEventListener('submit',async e=>{
     catch(x){S.authErr=x.message==='Failed to fetch'?'Geen verbinding met de server.':x.message}
     S.busy=false;render();return;
   }
+  if(k==='lfree'){const n=str(d.get('name'),60);if(!n)return;const L=[...(S.list||[])];L.push({k:lkey(),f:str(d.get('f'),40),i:'',n,q:Math.max(1,Math.round(num(d.get('q')))||1),d:false});f.reset();document.activeElement?.blur();setList(L);return}
   if(k==='resubmit'){document.activeElement?.blur();send('resubmit',prof);return}
   if(!S.admin)return;
   if(k==='fridge'){if(!prof.name)return;f.reset();send('addFridge',{name:prof.name});return}
