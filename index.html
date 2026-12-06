@@ -120,6 +120,15 @@ button:disabled{opacity:.3;cursor:default}
 .tools h2{margin:0}
 .stack{display:grid;gap:10px}
 .fr2{padding:10px 16px}.fr2.open{padding-bottom:16px}.fr2 .fhead{margin-top:8px}
+.kv{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.kv span{font-size:13px;font-weight:700;width:100%}
+.kv code{flex:1 1 200px;font-size:13px;background:var(--bg);border-radius:10px;padding:10px 12px;overflow-wrap:anywhere;user-select:all}
+.pos h3{font-size:16px;margin:20px 0 8px}
+.sales{display:grid;background:var(--bg);border-radius:12px;padding:4px 12px}
+.sales>div{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.sales>div:first-child{border-top:0}.sales small{display:block;font-size:12px;color:var(--mute)}
+.sales b{font-variant-numeric:tabular-nums;white-space:nowrap}.sales .unk span{color:var(--red)}
+.lnk.danger{color:var(--red);margin:0;min-height:0}
 .add-it{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 @media(min-width:760px){.hero{padding:36px 0 24px;gap:8px 28px;align-items:end}.legend{grid-column:2}.seg{width:auto;display:inline-flex}.seg button{padding:0 20px}.bar-row{top:69px}.fr{padding:20px 20px 8px}}
 </style>
@@ -154,12 +163,12 @@ label{display:grid;gap:4px;font-size:14px;font-weight:600}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px;align-items:end}
 .prim{background:var(--red);color:#fff;min-height:48px}
 .rsel{width:auto;min-width:130px;flex:1 1 130px;min-height:40px;font-size:15px}
-.it{display:grid;grid-template-columns:minmax(0,1fr) 110px 44px;gap:8px;align-items:center;padding:6px 0}
+.it{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 90px 44px;gap:8px;align-items:center;padding:6px 0}
 .it .x{width:44px;padding:0;color:var(--mute);font-size:22px}
 .it.hd{font-size:13px;color:var(--mute)}
 .fhead{display:flex;gap:8px;align-items:center;margin-bottom:10px}.fhead input{font-weight:700;font-size:18px}
 .danger{color:var(--red);white-space:nowrap}
-@media(max-width:599px){.it{grid-template-columns:minmax(0,1fr) 84px 44px}.it.hd{font-size:12px}}
+@media(max-width:599px){.it{grid-template-columns:minmax(0,1fr) 84px 44px;grid-template-areas:"n t x" "k k k";padding:8px 0;border-top:1px solid var(--line)}.it>:nth-child(1){grid-area:n}.it>.k{grid-area:k}.it>:nth-child(3){grid-area:t}.it>:nth-child(4){grid-area:x}.it.hd{display:none}.it .k{min-height:40px;font-size:15px}}
 @media(min-width:760px){.person>div{flex:1 1 220px}.card{padding:20px}}
 </style>
 <style>
@@ -210,7 +219,7 @@ function lv(i){const t=num(i.target),s=stock(i),need=Math.max(0,t-s),r=t>0?Math.
 const byName=(a,b)=>str(a.name).localeCompare(str(b.name),'nl');
 const fridges=()=>[...S.fridges].sort((a,b)=>num(a.created)-num(b.created));
 const itemsOf=id=>S.items.filter(i=>i.fridgeId===id).sort(byName);
-const nameOf=id=>{const m=S.users.find(x=>x.id===id);return m?m.name:''};
+const nameOf=id=>{if(id==='kassa')return'de kassa';const m=S.users.find(x=>x.id===id);return m?m.name:''};
 function ago(ts){if(!ts)return'';const m=(Date.now()-ts)/6e4;if(m<1)return'zojuist';if(m<60)return Math.round(m)+' min geleden';if(m<1440)return Math.round(m/60)+' uur geleden';return new Date(ts).toLocaleDateString('nl-NL',{day:'numeric',month:'short'})}
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3000)}
 const CHEV='<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -232,7 +241,7 @@ function apply(j){if(j.me)S.me=j.me;S.users=j.users||[];S.fridges=j.fridges||[];
 // Wijzigingen gaan één voor één naar de server, in volgorde.
 function send(action,data,okMsg){
   writing++;
-  const p=queue.then(async()=>{try{const j=await call(action,data);apply(j);if(j.tempPw)S.temp={name:j.tempFor,pw:j.tempPw};if(okMsg)toast(okMsg);return true}catch(e){toast(e.message||'Opslaan mislukt. Controleer je verbinding.');return false}finally{writing--}});
+  const p=queue.then(async()=>{try{const j=await call(action,data);apply(j);if(j.tempPw)S.temp={name:j.tempFor,pw:j.tempPw};if(j.pos)S.pos=j.pos;if(j.test)toast(j.test.processed?'Testverkoop verwerkt: voorraad aangepast':'Onbekend kassa-artikel: koppel het eerst aan een product');if(okMsg)toast(okMsg);return true}catch(e){toast(e.message||'Opslaan mislukt. Controleer je verbinding.');return false}finally{writing--}});
   queue=p.then(()=>{},()=>{});
   return p.then(r=>{render();return r});
 }
@@ -254,7 +263,7 @@ function render(){
   else if(S.phase==='out')A.innerHTML=login();
   else if(S.phase==='offline')A.innerHTML=gateBox('Geen verbinding','Fillr kan de server nu niet bereiken. Controleer je internet en probeer het opnieuw.','<p><button class="prim" data-act="retry">Opnieuw proberen</button></p>'+logoutBtn);
   else if(!access())A.innerHTML=gate();
-  else A.innerHTML=shell();
+  else{A.innerHTML=shell();if(S.view==='beheer'&&S.admin&&S.open.b.has('__pos')&&!S.pos&&!S.posAsked){S.posAsked=true;setTimeout(()=>send('posInfo'),0)}}
 }
 function gateBox(h,p,extra){return`<div class="gate"><div class="gbox"><div class="brand">Fillr<b></b></div>${h?`<h1>${h}</h1>`:''}${p?`<p>${p}</p>`:''}${extra}</div></div>`}
 function login(){
@@ -342,9 +351,28 @@ ${fr.length?`<div class="tools"><h2>Koelkasten (${fr.length})</h2><button class=
 <div class="stack">${fr.map(f=>{const fid=esc(f.id),its=itemsOf(f.id),open=S.open.b.has(f.id);
   return`<section class="card fr2${open?' open':''}"><button class="fh" data-act="tog" data-s="b" data-id="${fid}" aria-expanded="${open}"><span><h2>${esc(f.name)}</h2><span class="sub">${its.length} ${its.length===1?'product':'producten'}</span></span>${CHEV}</button>
 ${open?`<div class="fhead"><input aria-label="Naam koelkast" data-edit="fridge" data-id="${fid}" data-f="name" value="${esc(f.name)}"><button class="danger" data-act="delFridge" data-id="${fid}">${S.confirm==='f'+f.id?'Zeker?':'Verwijder'}</button></div>
-${its.length?'<div class="it hd"><span>Product</span><span>Streef (stuks)</span><span></span></div>':''}
-${its.map(i=>{const id=esc(i.id);return`<div class="it"><input aria-label="Product" data-edit="item" data-id="${id}" data-f="name" value="${esc(i.name)}"><input aria-label="Streefvoorraad ${esc(i.name)}" type="number" min="0" inputmode="numeric" data-edit="item" data-id="${id}" data-f="target" value="${num(i.target)}"><button class="x" data-act="delItem" data-id="${id}" aria-label="Verwijder ${esc(i.name)}">${S.confirm==='i'+i.id?'?':'×'}</button></div>`}).join('')}
-<form class="form add-it" data-form="item" data-id="${fid}"><label>Nieuw product<input name="name" required maxlength="40" placeholder="Bijv. Spa rood"></label><label>Streef (stuks)<input name="target" type="number" min="0" inputmode="numeric" required value="12"></label><button class="ghost">+ Product</button></form>`:''}</section>`}).join('')}</div></div>`;
+${its.length?'<div class="it hd"><span>Product</span><span class="k">Kassa-artikel</span><span>Streef</span><span></span></div>':''}
+${its.map(i=>{const id=esc(i.id);return`<div class="it"><input aria-label="Product" data-edit="item" data-id="${id}" data-f="name" value="${esc(i.name)}"><input class="k" aria-label="Kassa-artikel ${esc(i.name)}" placeholder="Kassa-artikel" data-edit="item" data-id="${id}" data-f="posName" value="${esc(i.posName)}"><input aria-label="Streefvoorraad ${esc(i.name)}" type="number" min="0" inputmode="numeric" data-edit="item" data-id="${id}" data-f="target" value="${num(i.target)}"><button class="x" data-act="delItem" data-id="${id}" aria-label="Verwijder ${esc(i.name)}">${S.confirm==='i'+i.id?'?':'×'}</button></div>`}).join('')}
+<form class="form add-it" data-form="item" data-id="${fid}"><label>Nieuw product<input name="name" required maxlength="40" placeholder="Bijv. Spa rood"></label><label>Kassa-artikel<input name="posName" maxlength="120" placeholder="Naam in unTill"></label><label>Streef (stuks)<input name="target" type="number" min="0" inputmode="numeric" required value="12"></label><button class="ghost">+ Product</button></form>`:''}</section>`}).join('')}</div>${posCard()}</div>`;
+}
+function posCard(){
+  const open=S.open.b.has('__pos'),P=S.pos;
+  const sub=P?`${P.linked} van ${P.total} producten gekoppeld${P.last?' · laatste verkoop '+esc(ago(P.last)):' · nog geen verkopen ontvangen'}`:'Verkopen uit unTill verwerken';
+  let body='';
+  if(open&&!P)body='<div class="spin"></div>';
+  else if(open){
+    const names=[...new Set(S.items.flatMap(i=>str(i.posName,120).split(/[;,]/).map(x=>x.trim()).filter(Boolean)))];
+    body=`<p class="note">Vul bij elk product het <b>Kassa-artikel</b> in, precies zoals het in unTill heet. Meerdere namen scheid je met een puntkomma. Elke verkoop gaat dan automatisch van de voorraad af.</p>
+<div class="kv"><span>Adres</span><code>${esc(API_URL)}</code><button class="ghost" data-act="copy" data-v="url">Kopieer</button></div>
+<div class="kv"><span>Kassasleutel</span><code>${S.showKey?esc(P.key):'••••••••••••••••'}</code><button class="ghost" data-act="showkey">${S.showKey?'Verberg':'Toon'}</button><button class="ghost" data-act="copy" data-v="key">Kopieer</button></div>
+<p class="note">Geef het adres en de sleutel alleen aan degene die de koppeling met unTill maakt. <button class="lnk danger" data-act="newkey">${S.confirm==='newkey'?'Zeker? De oude sleutel werkt dan niet meer':'Nieuwe sleutel maken'}</button></p>
+<h3>Test een verkoop</h3>
+<form class="form" data-form="test"><label>Kassa-artikel<input name="article" list="posnames" required maxlength="120" placeholder="Bijv. Cola 20cl"></label><datalist id="posnames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><label>Aantal<input name="qty" type="number" inputmode="numeric" value="1"></label><button class="ghost">Test verkoop</button></form>
+${P.unmatched.length?`<h3>Nog niet gekoppeld</h3><p class="note">Deze artikelen kwamen binnen maar horen bij geen product.</p><div class="sales">${P.unmatched.map(u=>`<div><span>${esc(u.article)}</span><b>${u.qty}×</b></div>`).join('')}</div>`:''}
+<h3>Laatste verkopen</h3>${P.recent.length?`<div class="sales">${P.recent.map(r=>`<div class="${r.status==='verwerkt'?'':'unk'}"><span>${esc(r.article)}<small>${esc(ago(r.time))} · ${r.item?'→ '+esc(r.item):'onbekend artikel'}</small></span><b>${r.qty>0?'−':'+'}${Math.abs(r.qty)}</b></div>`).join('')}</div>`:'<p class="empty">Nog niets ontvangen.</p>'}
+<p><button class="ghost" data-act="posrefresh">Vernieuwen</button></p>`;
+  }
+  return`<section class="card fr2 pos${open?' open':''}"><button class="fh" data-act="tog" data-s="b" data-id="__pos" aria-expanded="${open}"><span><h2>Kassakoppeling</h2><span class="sub">${sub}</span></span>${CHEV}</button>${body}</section>`;
 }
 
 /* ---------- voorraad ---------- */
@@ -368,7 +396,7 @@ document.addEventListener('click',async e=>{
   if(act==='logout'){S.menu=false;const t=S.token;logoutLocal();if(t)fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'logout',token:t})}).catch(()=>{});return}
   if(act==='retry'){S.phase='load';render();start();return}
   if(act==='view'){if(S.view===b.dataset.v){scrollTo({top:0,behavior:'smooth'});return}location.hash=b.dataset.v;S.view=b.dataset.v;render();scrollTo(0,0);return}
-  if(act==='tog'){const set=S.open[b.dataset.s];set.has(id)?set.delete(id):set.add(id);saveOpen(b.dataset.s);render();return}
+  if(act==='tog'){const set=S.open[b.dataset.s];set.has(id)?set.delete(id):set.add(id);saveOpen(b.dataset.s);render();if(id==='__pos'&&set.has(id))send('posInfo');return}
   if(act==='togall'){const k=b.dataset.s,set=S.open[k],fr=fridges(),all=fr.every(f=>set.has(f.id));fr.forEach(f=>all?set.delete(f.id):set.add(f.id));saveOpen(k);render();return}
   if(act==='filter'){if(b.dataset.v==='need')fridges().forEach(f=>{if(itemsOf(f.id).some(i=>lv(i).need>0))S.open.o.add(f.id)});S.filter=b.dataset.v;render();return}
   if(act==='inc')return bump(id,1);
@@ -376,6 +404,10 @@ document.addEventListener('click',async e=>{
   if(act==='full')return setFull([id]);
   if(act==='fillall'){setFull(itemsOf(id).filter(i=>lv(i).need>0).map(i=>i.id));toast('Koelkast aangevuld');return}
   if(!S.admin)return;
+  if(act==='posrefresh'){send('posInfo');return}
+  if(act==='showkey'){S.showKey=!S.showKey;render();return}
+  if(act==='newkey'){if(ask('newkey'))send('newPosKey',{},'Nieuwe kassasleutel gemaakt');return}
+  if(act==='copy'){const v=b.dataset.v==='url'?API_URL:(S.pos&&S.pos.key)||'';try{await navigator.clipboard.writeText(v);toast('Gekopieerd')}catch(x){toast('Kopiëren lukt niet, selecteer de tekst')}return}
   if(act==='copypw'){try{await navigator.clipboard.writeText(S.temp.pw);toast('Gekopieerd')}catch(x){toast('Kopiëren lukt niet, selecteer de tekst')}return}
   if(act==='closepw'){S.temp=null;render();return}
   if(act==='approve'){const r=S.users.find(x=>x.id===id);send('approve',{id},str(r&&r.name)+' is goedgekeurd');return}
@@ -397,7 +429,8 @@ document.addEventListener('submit',async e=>{
   if(k==='resubmit'){document.activeElement?.blur();send('resubmit',prof);return}
   if(!S.admin)return;
   if(k==='fridge'){if(!prof.name)return;f.reset();send('addFridge',{name:prof.name});return}
-  if(k==='item'){if(!prof.name)return;const it={fridgeId:f.dataset.id,name:prof.name,unit:'stuks',target:Math.max(0,Math.round(num(d.get('target'))))};f.querySelector('[name=name]').value='';f.querySelector('[name=name]').focus();send('addItem',it)}
+  if(k==='item'){if(!prof.name)return;const it={fridgeId:f.dataset.id,name:prof.name,unit:'stuks',posName:str(d.get('posName'),120),target:Math.max(0,Math.round(num(d.get('target'))))};f.querySelector('[name=name]').value='';f.querySelector('[name=posName]').value='';f.querySelector('[name=name]').focus();send('addItem',it)}
+  if(k==='test'){const art=str(d.get('article'),120);if(!art)return;send('testSale',{article:art,qty:Math.round(num(d.get('qty')))||1})}
 });
 document.addEventListener('change',e=>{
   const t=e.target;
@@ -405,7 +438,7 @@ document.addEventListener('change',e=>{
   if(!t.dataset.edit||!S.admin)return;
   const v=t.type==='number'?Math.max(0,Math.round(num(t.value))):str(t.value,40);if(t.dataset.f==='name'&&!v)return;
   if(t.dataset.edit==='fridge')send('renameFridge',{id:t.dataset.id,name:v});
-  else send('editItem',{id:t.dataset.id,field:t.dataset.f,value:v});
+  else send('editItem',{id:t.dataset.id,field:t.dataset.f,value:t.dataset.f==='posName'?str(t.value,120):v});
 });
 A.addEventListener('focusout',()=>setTimeout(()=>{if(S.dirty)render()},0));
 addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VIEWS.includes(v)&&v!==S.view){S.view=v;render()}});
