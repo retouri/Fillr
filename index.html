@@ -106,6 +106,21 @@ button:disabled{opacity:.3;cursor:default}
 .bar i{display:block;height:100%;background:var(--ink);transition:width .25s}
 .leeg .bar{background:color-mix(in srgb,var(--red) 18%,transparent)}.laag .bar i{background:var(--amber)}.bijna .bar i{background:var(--soft)}
 .empty{color:var(--mute);padding:10px 0 14px;margin:0}
+
+.fh{display:flex;align-items:center;justify-content:space-between;gap:10px;flex:1;width:100%;text-align:start;padding:0;min-height:48px;border-radius:10px;transform:none!important}
+.fh>span{display:grid;gap:3px;align-content:center;padding:6px 0}.fh .sub{color:var(--mute);font-size:13px;font-weight:500}
+.chev{width:22px;height:22px;flex:none;fill:none;stroke:var(--mute);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.open>header .chev,.open>.fh .chev{transform:rotate(180deg)}
+.fr>header{align-items:center}
+.fr:not(.open){padding-bottom:14px}
+.last{margin:4px 0 8px;font-size:12px;color:var(--mute)}
+.bar-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lnk{min-height:40px;padding:0 4px;color:var(--ink);text-decoration:underline;text-underline-offset:3px;font-size:14px;margin-inline-start:auto}
+.tools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:-12px}
+.tools h2{margin:0}
+.stack{display:grid;gap:10px}
+.fr2{padding:10px 16px}.fr2.open{padding-bottom:16px}.fr2 .fhead{margin-top:8px}
+.add-it{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 @media(min-width:760px){.hero{padding:36px 0 24px;gap:8px 28px;align-items:end}.legend{grid-column:2}.seg{width:auto;display:inline-flex}.seg button{padding:0 20px}.bar-row{top:69px}.fr{padding:20px 20px 8px}}
 </style>
 <style>
@@ -139,17 +154,12 @@ label{display:grid;gap:4px;font-size:14px;font-weight:600}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px;align-items:end}
 .prim{background:var(--red);color:#fff;min-height:48px}
 .rsel{width:auto;min-width:130px;flex:1 1 130px;min-height:40px;font-size:15px}
-.it{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) 90px 44px;gap:8px;align-items:center;padding:6px 0}
+.it{display:grid;grid-template-columns:minmax(0,1fr) 110px 44px;gap:8px;align-items:center;padding:6px 0}
 .it .x{width:44px;padding:0;color:var(--mute);font-size:22px}
 .it.hd{font-size:13px;color:var(--mute)}
 .fhead{display:flex;gap:8px;align-items:center;margin-bottom:10px}.fhead input{font-weight:700;font-size:18px}
 .danger{color:var(--red);white-space:nowrap}
-@media(max-width:599px){
-  .it{grid-template-columns:minmax(0,1fr) 84px 44px;grid-template-areas:"n n n" "u t x";padding:10px 0;border-top:1px solid var(--line)}
-  .it>:nth-child(1){grid-area:n}.it>:nth-child(2){grid-area:u}.it>:nth-child(3){grid-area:t}.it>:nth-child(4){grid-area:x}
-  .it.hd{display:none}
-  .it input{min-height:42px}
-}
+@media(max-width:599px){.it{grid-template-columns:minmax(0,1fr) 84px 44px}.it.hd{font-size:12px}}
 @media(min-width:760px){.person>div{flex:1 1 220px}.card{padding:20px}}
 </style>
 <style>
@@ -203,6 +213,10 @@ const itemsOf=id=>S.items.filter(i=>i.fridgeId===id).sort(byName);
 const nameOf=id=>{const m=S.users.find(x=>x.id===id);return m?m.name:''};
 function ago(ts){if(!ts)return'';const m=(Date.now()-ts)/6e4;if(m<1)return'zojuist';if(m<60)return Math.round(m)+' min geleden';if(m<1440)return Math.round(m/60)+' uur geleden';return new Date(ts).toLocaleDateString('nl-NL',{day:'numeric',month:'short'})}
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,3000)}
+const CHEV='<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+const loadSet=k=>{try{return new Set(JSON.parse(store.get(k)||'[]'))}catch(e){return new Set()}};
+S.open={o:loadSet('fillr-open-o'),b:loadSet('fillr-open-b')};
+const saveOpen=k=>store.set('fillr-open-'+k,JSON.stringify([...S.open[k]]));
 const access=()=>!!(S.me&&S.me.status==='approved');
 const logoutBtn='<p><button class="ghost" data-act="logout">Uitloggen</button></p>';
 
@@ -286,13 +300,11 @@ function overzicht(){
   const c=k=>all.filter(x=>x.l===k).length;
   const todo=S.items.map(i=>({i,x:lv(i)})).filter(o=>o.x.need>0);
   const total=todo.reduce((a,o)=>a+o.x.need,0);
-  const per={};todo.forEach(o=>{const u=str(o.i.unit)||'st';per[u]=(per[u]||0)+o.x.need});
-  const units=Object.entries(per).sort((a,b)=>b[1]-a[1]);
-  const unit=units.length===1?units[0][0]:'stuks';
+  const allOpen=fr.length&&fr.every(f=>S.open.o.has(f.id));
   if(!fr.length)return`<section class="hero"><div class="big zero">0</div><div><h1>Nog geen koelkasten</h1><p>${S.admin?'Voeg koelkasten en producten toe onder Beheer.':'Een beheerder richt de koelkasten in. Even geduld.'}</p></div></section>${S.admin?`<p><button class="prim" data-act="view" data-v="beheer">Naar Beheer</button></p>`:''}`;
-  return`<section class="hero"><div class="big${total?'':' zero'}">${total}</div><div><h1>${total?esc(unit)+' bijvullen':'Alles is vol'}</h1><p>${total?`${todo.length} ${todo.length===1?'product':'producten'} in ${fr.length} ${fr.length===1?'koelkast':'koelkasten'}`:`${fr.length} ${fr.length===1?'koelkast':'koelkasten'} · ${S.items.length} producten`}</p>${units.length>1?`<p class="units">${units.map(([u,n])=>`<span><b>${n}</b> ${esc(u)}</span>`).join('')}</p>`:''}
+  return`<section class="hero"><div class="big${total?'':' zero'}">${total}</div><div><h1>${total?'stuks bijvullen':'Alles is vol'}</h1><p>${total?`${todo.length} ${todo.length===1?'product':'producten'} in ${fr.length} ${fr.length===1?'koelkast':'koelkasten'}`:`${fr.length} ${fr.length===1?'koelkast':'koelkasten'} · ${S.items.length} producten`}</p>
 </div><div class="legend"><span><i class="dot leeg"></i><b>${c('leeg')}</b> leeg</span><span><i class="dot laag"></i><b>${c('laag')}</b> laag</span><span><i class="dot bijna"></i><b>${c('bijna')}</b> bijna vol</span><span><i class="dot ok"></i><b>${c('ok')}</b> vol</span></div></section>
-<div class="bar-row"><div class="seg" role="group" aria-label="Filter"><button data-act="filter" data-v="all" aria-pressed="${S.filter==='all'}">Alle producten</button><button data-act="filter" data-v="need" aria-pressed="${S.filter==='need'}">Alleen bijvullen</button></div></div>
+<div class="bar-row"><div class="seg" role="group" aria-label="Filter"><button data-act="filter" data-v="all" aria-pressed="${S.filter==='all'}">Alle producten</button><button data-act="filter" data-v="need" aria-pressed="${S.filter==='need'}">Alleen bijvullen</button></div><button class="lnk" data-act="togall" data-s="o">${allOpen?'Alles inklappen':'Alles uitklappen'}</button></div>
 <div class="grid">${fr.map(fcard).join('')}</div>`;
 }
 function fcard(f){
@@ -300,18 +312,19 @@ function fcard(f){
   const pct=its.length?Math.round(xs.reduce((a,x)=>a+x.r,0)/its.length*100):100;
   const shown=S.filter==='need'?its.filter(i=>lv(i).need>0):its;
   const last=its.reduce((a,i)=>num(i.updatedAt)>num(a.updatedAt)?i:a,{});
-  return`<article class="fr"><header><div><h2>${esc(f.name)}</h2><p>${n?`<span class="need">+${sum} bijvullen</span> · ${n} ${n===1?'product':'producten'}`:'Helemaal vol'} · ${pct}%${last.updatedAt?` · ${esc(ago(last.updatedAt))}${nameOf(last.by)?' door '+esc(nameOf(last.by)):''}`:''}</p></div>${n?`<button class="ghost" data-act="fillall" data-id="${esc(f.id)}">Alles vol</button>`:''}</header>
+  const open=S.open.o.has(f.id),fid=esc(f.id);
+  return`<article class="fr${open?' open':''}"><header><button class="fh" data-act="tog" data-s="o" data-id="${fid}" aria-expanded="${open}"><span><h2>${esc(f.name)}</h2><span class="sub">${n?`<span class="need">+${sum} bijvullen</span> · ${n} ${n===1?'product':'producten'}`:'Helemaal vol'} · ${pct}%</span></span>${CHEV}</button>${n&&open?`<button class="ghost" data-act="fillall" data-id="${fid}">Alles vol</button>`:''}</header>
 <div class="gauge"><i style="width:${pct}%"></i></div>
-${shown.map(row).join('')||`<p class="empty">${its.length?'Niets bij te vullen.':'Nog geen producten.'}</p>`}</article>`;
+${open?`${shown.map(row).join('')||`<p class="empty">${its.length?'Niets bij te vullen.':'Nog geen producten.'}</p>`}${last.updatedAt?`<p class="last">Laatst bijgewerkt ${esc(ago(last.updatedAt))}${nameOf(last.by)?' door '+esc(nameOf(last.by)):''}</p>`:''}`:''}</article>`;
 }
 function row(i){const x=lv(i),id=esc(i.id);
-  return`<div class="row ${x.l}"><div class="nm"><span class="dot"></span><div><b>${esc(i.name)}</b>${x.need?`<span class="add">+${x.need}</span>`:''}<span class="qty"><b>${x.s}</b> / ${x.t} ${esc(i.unit||'st')}</span></div></div>
+  return`<div class="row ${x.l}"><div class="nm"><span class="dot"></span><div><b>${esc(i.name)}</b>${x.need?`<span class="add">+${x.need}</span>`:''}<span class="qty"><b>${x.s}</b> / ${x.t} stuks</span></div></div>
 <div class="ctl"><button class="step" data-act="dec" data-id="${id}" aria-label="Eén minder ${esc(i.name)}">−</button><button class="step" data-act="inc" data-id="${id}" aria-label="Eén meer ${esc(i.name)}">+</button><button class="vol" data-act="full" data-id="${id}"${x.need?'':' disabled'}>Vol</button></div>
 <div class="bar"><i style="width:${x.r*100}%"></i></div></div>`}
 function bijvullen(){
   const groups=fridges().map(f=>[f,itemsOf(f.id).filter(i=>lv(i).need>0)]).filter(g=>g[1].length);
   if(!groups.length)return`<div class="allfull"><div class="big">0</div><h1>Niets bij te vullen</h1><p class="note">Alle koelkasten zijn op streefvoorraad.</p></div>`;
-  return`<div class="list">${groups.map(([f,its])=>`<section class="grp"><h2>${esc(f.name)}</h2>${its.sort((a,b)=>lv(a).r-lv(b).r).map(i=>{const x=lv(i);return`<div class="todo ${x.l}"><div class="n">+${x.need}<small>${esc(i.unit||'st')}</small></div><div><b>${esc(i.name)}</b><p>${x.s} van ${x.t} aanwezig</p></div><button class="done" data-act="full" data-id="${esc(i.id)}">Aangevuld</button></div>`}).join('')}</section>`).join('')}</div>`;
+  return`<div class="list">${groups.map(([f,its])=>`<section class="grp"><h2>${esc(f.name)}</h2>${its.sort((a,b)=>lv(a).r-lv(b).r).map(i=>{const x=lv(i);return`<div class="todo ${x.l}"><div class="n">+${x.need}<small>stuks</small></div><div><b>${esc(i.name)}</b><p>${x.s} van ${x.t} aanwezig</p></div><button class="done" data-act="full" data-id="${esc(i.id)}">Aangevuld</button></div>`}).join('')}</section>`).join('')}</div>`;
 }
 function team(){
   const rq=S.reqs.filter(r=>r.status==='pending').sort((a,b)=>num(a.createdAt)-num(b.createdAt)),rj=S.reqs.filter(r=>r.status==='rejected');
@@ -323,11 +336,15 @@ function team(){
 ${rj.length?`<section><h2>Afgewezen</h2><div class="card">${rj.map(r=>`<div class="person"><div><b>${esc(r.name)}</b><p>${esc(r.role)} · ${esc(r.email)}</p></div><button class="ok-b" data-act="approve" data-id="${esc(r.id)}">Toch goedkeuren</button></div>`).join('')}</div></section>`:''}</div>`;
 }
 function beheer(){
+  const fr=fridges(),all=fr.length&&fr.every(f=>S.open.b.has(f.id));
   return`<div class="panel"><section class="card"><h2>Koelkast toevoegen</h2><form class="form" data-form="fridge"><label>Naam<input name="name" required maxlength="40" placeholder="Bijv. Bar onder"></label><button class="prim">Toevoegen</button></form></section>
-${fridges().map(f=>{const fid=esc(f.id);return`<section class="card"><div class="fhead"><input aria-label="Naam koelkast" data-edit="fridge" data-id="${fid}" data-f="name" value="${esc(f.name)}"><button class="danger" data-act="delFridge" data-id="${fid}">${S.confirm==='f'+f.id?'Zeker?':'Verwijder'}</button></div>
-<div class="it hd"><span>Product</span><span class="u">Eenheid</span><span>Streef</span><span></span></div>
-${itemsOf(f.id).map(i=>{const id=esc(i.id);return`<div class="it"><input aria-label="Product" data-edit="item" data-id="${id}" data-f="name" value="${esc(i.name)}"><input class="u" aria-label="Eenheid" data-edit="item" data-id="${id}" data-f="unit" value="${esc(i.unit)}"><input aria-label="Streefvoorraad" type="number" min="0" inputmode="numeric" data-edit="item" data-id="${id}" data-f="target" value="${num(i.target)}"><button class="x" data-act="delItem" data-id="${id}" aria-label="Verwijder ${esc(i.name)}">${S.confirm==='i'+i.id?'?':'×'}</button></div>`}).join('')}
-<form class="form" data-form="item" data-id="${fid}" style="margin-top:12px"><label>Nieuw product<input name="name" required maxlength="40" placeholder="Bijv. Spa rood"></label><label>Eenheid<input name="unit" maxlength="12" value="st"></label><label>Streef<input name="target" type="number" min="0" inputmode="numeric" required value="12"></label><button class="ghost">+ Product</button></form></section>`}).join('')}</div>`;
+${fr.length?`<div class="tools"><h2>Koelkasten (${fr.length})</h2><button class="lnk" data-act="togall" data-s="b">${all?'Alles inklappen':'Alles uitklappen'}</button></div>`:''}
+<div class="stack">${fr.map(f=>{const fid=esc(f.id),its=itemsOf(f.id),open=S.open.b.has(f.id);
+  return`<section class="card fr2${open?' open':''}"><button class="fh" data-act="tog" data-s="b" data-id="${fid}" aria-expanded="${open}"><span><h2>${esc(f.name)}</h2><span class="sub">${its.length} ${its.length===1?'product':'producten'}</span></span>${CHEV}</button>
+${open?`<div class="fhead"><input aria-label="Naam koelkast" data-edit="fridge" data-id="${fid}" data-f="name" value="${esc(f.name)}"><button class="danger" data-act="delFridge" data-id="${fid}">${S.confirm==='f'+f.id?'Zeker?':'Verwijder'}</button></div>
+${its.length?'<div class="it hd"><span>Product</span><span>Streef (stuks)</span><span></span></div>':''}
+${its.map(i=>{const id=esc(i.id);return`<div class="it"><input aria-label="Product" data-edit="item" data-id="${id}" data-f="name" value="${esc(i.name)}"><input aria-label="Streefvoorraad ${esc(i.name)}" type="number" min="0" inputmode="numeric" data-edit="item" data-id="${id}" data-f="target" value="${num(i.target)}"><button class="x" data-act="delItem" data-id="${id}" aria-label="Verwijder ${esc(i.name)}">${S.confirm==='i'+i.id?'?':'×'}</button></div>`}).join('')}
+<form class="form add-it" data-form="item" data-id="${fid}"><label>Nieuw product<input name="name" required maxlength="40" placeholder="Bijv. Spa rood"></label><label>Streef (stuks)<input name="target" type="number" min="0" inputmode="numeric" required value="12"></label><button class="ghost">+ Product</button></form>`:''}</section>`}).join('')}</div></div>`;
 }
 
 /* ---------- voorraad ---------- */
@@ -351,7 +368,9 @@ document.addEventListener('click',async e=>{
   if(act==='logout'){S.menu=false;const t=S.token;logoutLocal();if(t)fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'logout',token:t})}).catch(()=>{});return}
   if(act==='retry'){S.phase='load';render();start();return}
   if(act==='view'){if(S.view===b.dataset.v){scrollTo({top:0,behavior:'smooth'});return}location.hash=b.dataset.v;S.view=b.dataset.v;render();scrollTo(0,0);return}
-  if(act==='filter'){S.filter=b.dataset.v;render();return}
+  if(act==='tog'){const set=S.open[b.dataset.s];set.has(id)?set.delete(id):set.add(id);saveOpen(b.dataset.s);render();return}
+  if(act==='togall'){const k=b.dataset.s,set=S.open[k],fr=fridges(),all=fr.every(f=>set.has(f.id));fr.forEach(f=>all?set.delete(f.id):set.add(f.id));saveOpen(k);render();return}
+  if(act==='filter'){if(b.dataset.v==='need')fridges().forEach(f=>{if(itemsOf(f.id).some(i=>lv(i).need>0))S.open.o.add(f.id)});S.filter=b.dataset.v;render();return}
   if(act==='inc')return bump(id,1);
   if(act==='dec')return bump(id,-1);
   if(act==='full')return setFull([id]);
@@ -378,7 +397,7 @@ document.addEventListener('submit',async e=>{
   if(k==='resubmit'){document.activeElement?.blur();send('resubmit',prof);return}
   if(!S.admin)return;
   if(k==='fridge'){if(!prof.name)return;f.reset();send('addFridge',{name:prof.name});return}
-  if(k==='item'){if(!prof.name)return;const it={fridgeId:f.dataset.id,name:prof.name,unit:str(d.get('unit'),12)||'st',target:Math.max(0,Math.round(num(d.get('target'))))};f.querySelector('[name=name]').value='';f.querySelector('[name=name]').focus();send('addItem',it)}
+  if(k==='item'){if(!prof.name)return;const it={fridgeId:f.dataset.id,name:prof.name,unit:'stuks',target:Math.max(0,Math.round(num(d.get('target'))))};f.querySelector('[name=name]').value='';f.querySelector('[name=name]').focus();send('addItem',it)}
 });
 document.addEventListener('change',e=>{
   const t=e.target;
