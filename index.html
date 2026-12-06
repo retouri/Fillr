@@ -67,6 +67,9 @@ button:disabled{opacity:.3;cursor:default}
 .bar i{display:block;height:100%;background:var(--ink);transition:width .25s}
 .leeg .bar{background:color-mix(in srgb,var(--red) 18%,transparent)}.laag .bar i{background:var(--amber)}.bijna .bar i{background:var(--soft)}
 .empty{color:var(--mute);padding:12px 0 16px;margin:0}
+.add{font-weight:800;font-stretch:112%;white-space:nowrap;font-variant-numeric:tabular-nums}.leeg .add{color:var(--red)}
+.units{display:flex;flex-wrap:wrap;gap:4px 14px}.units b{color:var(--ink);font-size:18px}
+.rsel{width:auto;min-width:130px;flex:none}
 </style>
 <style>
 .list{padding:24px 0 48px}
@@ -122,7 +125,7 @@ label{display:grid;gap:4px;font-size:14px;font-weight:600}
    PLAK HIER DE URL VAN JE APPS SCRIPT WEB-APP
    (Implementeren > Implementaties beheren > Web-app-URL, eindigt op /exec)
    ============================================================ */
-const API_URL='https://script.google.com/macros/s/AKfycbxDbvZM3GHvC4t8xLnhzI6w47w1ZE9n3-aXBAOqWog489Fk1ch1IJhc-VB7gbj5BS-WBQ/exec';
+const API_URL='PLAK_HIER_JE_WEBAPP_URL';
 /* ============================================================ */
 
 const A=document.getElementById('app');
@@ -178,7 +181,7 @@ function render(){
   const ae=document.activeElement;
   if(ae&&A.contains(ae)&&/^(INPUT|SELECT)$/.test(ae.tagName)&&S.phase!=='out'){S.dirty=true;return}
   S.dirty=false;
-  if(S.phase==='setup')A.innerHTML=gateBox('Nog niet gekoppeld','Plak eerst de URL van je Apps Script web-app bovenaan het script in fillr.html. Zie de README voor de stappen.','');
+  if(S.phase==='setup')A.innerHTML=gateBox('Nog niet gekoppeld','Plak eerst de URL van je Apps Script web-app bovenaan het script in index.html. Zie de README voor de stappen.','');
   else if(S.phase==='load')A.innerHTML=gateBox('','','<div class="spin"></div><p>Laden…</p>');
   else if(S.phase==='out')A.innerHTML=login();
   else if(S.phase==='offline')A.innerHTML=gateBox('Geen verbinding','Fillr kan de server nu niet bereiken. Controleer je internet en probeer het opnieuw.','<p><button class="prim" data-act="retry">Opnieuw proberen</button></p>'+logoutBtn);
@@ -209,30 +212,35 @@ function shell(){
   if(!tabs.some(t=>t[0]===S.view))S.view='overzicht';
   const me=S.me;
   const v={overzicht,bijvullen,team,beheer}[S.view]();
-  return`<header class="top"><div class="wrap"><div class="brand">Fillr<b></b></div><div class="who">${esc(me.name)}<br>${S.admin?'Beheerder':esc(me.role)} · <button data-act="logout" style="min-height:0;padding:0;color:var(--mute);font-weight:500;text-decoration:underline">uitloggen</button></div>
-<nav class="tabs" aria-label="Weergave">${tabs.map(([k,l])=>`<button data-act="view" data-v="${k}"${S.view===k?' aria-current="page"':''}>${l}${k==='team'&&pending?`<span class="cnt">${pending}</span>`:''}${k==='bijvullen'?` <span>(${S.items.filter(i=>lv(i).need>0).length})</span>`:''}</button>`).join('')}</nav></div></header>
+  return`<header class="top"><div class="wrap"><div class="brand">Fillr<b></b></div><div class="who">${esc(me.name)}<br>${esc(me.role)}${S.admin?' · Beheerder':''} · <button data-act="logout" style="min-height:0;padding:0;color:var(--mute);font-weight:500;text-decoration:underline">uitloggen</button></div>
+<nav class="tabs" aria-label="Weergave">${tabs.map(([k,l])=>`<button data-act="view" data-v="${k}"${S.view===k?' aria-current="page"':''}>${l}${k==='team'&&pending?`<span class="cnt">${pending}</span>`:''}${k==='bijvullen'?` <span>(${S.items.reduce((a,i)=>a+lv(i).need,0)})</span>`:''}</button>`).join('')}</nav></div></header>
 <div class="wrap">${S.err?`<div class="warn">${esc(S.err)}</div>`:''}${v}</div>`;
 }
 function overzicht(){
-  const fr=fridges(),all=S.items.map(lv),need=all.filter(x=>x.need>0);
+  const fr=fridges(),all=S.items.map(lv);
   const c=k=>all.filter(x=>x.l===k).length;
+  const todo=S.items.map(i=>({i,x:lv(i)})).filter(o=>o.x.need>0);
+  const total=todo.reduce((a,o)=>a+o.x.need,0);
+  const per={};todo.forEach(o=>{const u=str(o.i.unit)||'st';per[u]=(per[u]||0)+o.x.need});
+  const units=Object.entries(per).sort((a,b)=>b[1]-a[1]);
+  const unit=units.length===1?units[0][0]:'stuks';
   if(!fr.length)return`<section class="hero"><div class="big zero">0</div><div><h1>Nog geen koelkasten</h1><p>${S.admin?'Voeg koelkasten en producten toe onder Beheer.':'Een beheerder richt de koelkasten in. Even geduld.'}</p></div></section>${S.admin?`<p><button class="prim" data-act="view" data-v="beheer">Naar Beheer</button></p>`:''}`;
-  return`<section class="hero"><div class="big${need.length?'':' zero'}">${need.length}</div><div><h1>${need.length?(need.length===1?'product bijvullen':'producten bijvullen'):'Alles is vol'}</h1><p>${fr.length} ${fr.length===1?'koelkast':'koelkasten'} · ${S.items.length} producten</p>
+  return`<section class="hero"><div class="big${total?'':' zero'}">${total}</div><div><h1>${total?esc(unit)+' bijvullen':'Alles is vol'}</h1><p>${total?`${todo.length} ${todo.length===1?'product':'producten'} in ${fr.length} ${fr.length===1?'koelkast':'koelkasten'}`:`${fr.length} ${fr.length===1?'koelkast':'koelkasten'} · ${S.items.length} producten`}</p>${units.length>1?`<p class="units">${units.map(([u,n])=>`<span><b>${n}</b> ${esc(u)}</span>`).join('')}</p>`:''}
 <div class="legend"><span><i class="dot leeg"></i>${c('leeg')} leeg</span><span><i class="dot laag"></i>${c('laag')} laag</span><span><i class="dot bijna"></i>${c('bijna')} bijna vol</span><span><i class="dot ok"></i>${c('ok')} vol</span></div></div></section>
 <div class="bar-row"><div class="seg" role="group" aria-label="Filter"><button data-act="filter" data-v="all" aria-pressed="${S.filter==='all'}">Alles</button><button data-act="filter" data-v="need" aria-pressed="${S.filter==='need'}">Alleen bijvullen</button></div></div>
 <div class="grid">${fr.map(fcard).join('')}</div>`;
 }
 function fcard(f){
-  const its=itemsOf(f.id),xs=its.map(lv),n=xs.filter(x=>x.need>0).length;
+  const its=itemsOf(f.id),xs=its.map(lv),n=xs.filter(x=>x.need>0).length,sum=xs.reduce((a,x)=>a+x.need,0);
   const pct=its.length?Math.round(xs.reduce((a,x)=>a+x.r,0)/its.length*100):100;
   const shown=S.filter==='need'?its.filter(i=>lv(i).need>0):its;
   const last=its.reduce((a,i)=>num(i.updatedAt)>num(a.updatedAt)?i:a,{});
-  return`<article class="fr"><header><div><h2>${esc(f.name)}</h2><p>${n?`<span class="need">${n} bijvullen</span>`:'Helemaal vol'} · ${pct}%${last.updatedAt?` · ${esc(ago(last.updatedAt))}${nameOf(last.by)?' door '+esc(nameOf(last.by)):''}`:''}</p></div>${n?`<button class="ghost" data-act="fillall" data-id="${esc(f.id)}">Alles vol</button>`:''}</header>
+  return`<article class="fr"><header><div><h2>${esc(f.name)}</h2><p>${n?`<span class="need">+${sum} bijvullen</span> · ${n} ${n===1?'product':'producten'}`:'Helemaal vol'} · ${pct}%${last.updatedAt?` · ${esc(ago(last.updatedAt))}${nameOf(last.by)?' door '+esc(nameOf(last.by)):''}`:''}</p></div>${n?`<button class="ghost" data-act="fillall" data-id="${esc(f.id)}">Alles vol</button>`:''}</header>
 <div class="gauge"><i style="width:${pct}%"></i></div>
 ${shown.map(row).join('')||`<p class="empty">${its.length?'Niets bij te vullen.':'Nog geen producten.'}</p>`}</article>`;
 }
 function row(i){const x=lv(i),id=esc(i.id);
-  return`<div class="row ${x.l}"><div class="nm"><span class="dot"></span><b>${esc(i.name)}</b></div>
+  return`<div class="row ${x.l}"><div class="nm"><span class="dot"></span><b>${esc(i.name)}</b>${x.need?`<span class="add">+${x.need}</span>`:''}</div>
 <div class="ctl"><button class="step" data-act="dec" data-id="${id}" aria-label="Eén minder ${esc(i.name)}">−</button><span class="qty"><b>${x.s}</b> / ${x.t} ${esc(i.unit||'st')}</span><button class="step" data-act="inc" data-id="${id}" aria-label="Eén meer ${esc(i.name)}">+</button><button class="vol" data-act="full" data-id="${id}"${x.need?'':' disabled'}>Vol</button></div>
 <div class="bar"><i style="width:${x.r*100}%"></i></div></div>`}
 function bijvullen(){
@@ -244,9 +252,9 @@ function team(){
   const rq=S.reqs.filter(r=>r.status==='pending').sort((a,b)=>num(a.createdAt)-num(b.createdAt)),rj=S.reqs.filter(r=>r.status==='rejected');
   const mem=[...S.members].sort(byName);
   return`<div class="panel">${S.temp?`<section class="card" style="border:2px solid var(--ink)"><h2>Nieuw wachtwoord voor ${esc(S.temp.name)}</h2><p class="big" style="font-size:40px;user-select:all">${esc(S.temp.pw)}</p><p class="note">Geef dit door aan ${esc(S.temp.name)}. Het wordt maar één keer getoond.</p><p><button class="ghost" data-act="copypw">Kopiëren</button> <button class="ghost" data-act="closepw" style="border:0">Sluiten</button></p></section>`:''}
-<section><h2>Aanvragen${rq.length?` (${rq.length})`:''}</h2><div class="card">${rq.map(r=>`<div class="person"><div><b>${esc(r.name)}</b><p>${esc(r.role)} · ${esc(r.email)} · ${esc(ago(r.createdAt))}</p></div><button class="ok-b" data-act="approve" data-id="${esc(r.id)}">Goedkeuren</button><button class="no-b" data-act="reject" data-id="${esc(r.id)}">Afwijzen</button></div>`).join('')||'<p class="empty">Geen openstaande aanvragen.</p>'}</div></section>
-<section><h2>Team (${mem.length})</h2><div class="card">${mem.map(m=>`<div class="person"><div><b>${esc(m.name)}</b> ${m.admin?'<span class="tag">Beheerder</span>':''}<p>${esc(m.role)} · ${esc(m.email)}</p></div>${m.id===S.me.id?'<span class="tag">Jij</span>':`<button class="ghost" data-act="toggleAdmin" data-id="${esc(m.id)}">${m.admin?'Geen beheerder':'Maak beheerder'}</button><button data-act="resetPw" data-id="${esc(m.id)}">${S.confirm==='pw'+m.id?'Zeker?':'Nieuw wachtwoord'}</button><button class="danger" data-act="remove" data-id="${esc(m.id)}">${S.confirm==='remove'+m.id?'Zeker? Tik nogmaals':'Verwijderen'}</button>`}</div>`).join('')}</div>
-<p class="note">Beheerders keuren accounts goed en richten koelkasten in. Teamleden tellen en vullen bij. Alles staat ook in je Google Sheet.</p></section>
+<section><h2>Aanvragen${rq.length?` (${rq.length})`:''}</h2><div class="card">${rq.map(r=>`<div class="person"><div><b>${esc(r.name)}</b><p>${esc(r.email)} · ${esc(ago(r.createdAt))}</p></div><select class="rsel" aria-label="Functie van ${esc(r.name)}" data-role="1" data-id="${esc(r.id)}">${ROLES.map(r=>`<option${r.role===r?' selected':''}>${r}</option>`).join('')}</select><button class="ok-b" data-act="approve" data-id="${esc(r.id)}">Goedkeuren</button><button class="no-b" data-act="reject" data-id="${esc(r.id)}">Afwijzen</button></div>`).join('')||'<p class="empty">Geen openstaande aanvragen.</p>'}</div></section>
+<section><h2>Team (${mem.length})</h2><div class="card">${mem.map(m=>`<div class="person"><div><b>${esc(m.name)}</b> ${m.admin?'<span class="tag">Beheerder</span>':''}<p>${esc(m.email)}</p></div><select class="rsel" aria-label="Functie van ${esc(m.name)}" data-role="1" data-id="${esc(m.id)}">${ROLES.map(r=>`<option${m.role===r?' selected':''}>${r}</option>`).join('')}</select>${m.id===S.me.id?'<span class="tag">Jij</span>':`<button class="ghost" data-act="toggleAdmin" data-id="${esc(m.id)}">${m.admin?'Geen beheerder':'Maak beheerder'}</button><button data-act="resetPw" data-id="${esc(m.id)}">${S.confirm==='pw'+m.id?'Zeker?':'Nieuw wachtwoord'}</button><button class="danger" data-act="remove" data-id="${esc(m.id)}">${S.confirm==='remove'+m.id?'Zeker? Tik nogmaals':'Verwijderen'}</button>`}</div>`).join('')}</div>
+<p class="note">Pas de functie aan met het keuzemenu, ook die van jezelf. Beheerders keuren accounts goed en richten koelkasten in. Teamleden tellen en vullen bij. Alles staat ook in je Google Sheet.</p></section>
 ${rj.length?`<section><h2>Afgewezen</h2><div class="card">${rj.map(r=>`<div class="person"><div><b>${esc(r.name)}</b><p>${esc(r.role)} · ${esc(r.email)}</p></div><button class="ok-b" data-act="approve" data-id="${esc(r.id)}">Toch goedkeuren</button></div>`).join('')}</div></section>`:''}</div>`;
 }
 function beheer(){
@@ -305,7 +313,9 @@ document.addEventListener('submit',async e=>{
   if(k==='item'){if(!prof.name)return;const it={fridgeId:f.dataset.id,name:prof.name,unit:str(d.get('unit'),12)||'st',target:Math.max(0,Math.round(num(d.get('target'))))};f.querySelector('[name=name]').value='';f.querySelector('[name=name]').focus();send('addItem',it)}
 });
 document.addEventListener('change',e=>{
-  const t=e.target;if(!t.dataset.edit||!S.admin)return;
+  const t=e.target;
+  if(t.dataset.role&&S.admin){const u=S.users.find(x=>x.id===t.dataset.id);send('setRole',{id:t.dataset.id,role:t.value},`Functie van ${str(u&&u.name)} is nu ${t.value}`);return}
+  if(!t.dataset.edit||!S.admin)return;
   const v=t.type==='number'?Math.max(0,Math.round(num(t.value))):str(t.value,40);if(t.dataset.f==='name'&&!v)return;
   if(t.dataset.edit==='fridge')send('renameFridge',{id:t.dataset.id,name:v});
   else send('editItem',{id:t.dataset.id,field:t.dataset.f,value:v});
