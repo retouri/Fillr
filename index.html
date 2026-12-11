@@ -134,7 +134,8 @@ button:disabled{opacity:.3;cursor:default}
 .person .tag{margin-inline-start:4px;vertical-align:2px}
 .lhead{display:grid;gap:10px;margin-bottom:18px}.lhead h1{font-size:clamp(28px,6vw,40px)}.lhead .note{margin:6px 0 0}
 .lsum{margin:0;font-size:15px;color:var(--mute)}.lsum b{color:var(--ink);font-size:22px;font-stretch:112%}
-.lact{display:flex;flex-wrap:wrap;gap:8px}.lact button{min-height:40px}
+.lact{display:flex;flex-wrap:wrap;gap:8px}.lact button{min-height:40px}.lact .prim{min-height:40px;padding:0 16px}
+#ladd{scroll-margin-top:calc(var(--st) + 72px)}
 .li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .li b{font-weight:650;overflow-wrap:anywhere}.li.dn b{text-decoration:line-through;color:var(--mute)}
 .chk{width:44px;height:44px;padding:0;border-radius:12px;border:2px solid var(--line);display:grid;place-items:center}
@@ -268,7 +269,7 @@ async function call(action,data={}){
   if(!j.ok){if(j.auth){logoutLocal();throw new Error('Je bent uitgelogd. Log opnieuw in.')}throw new Error(j.error||'Er ging iets mis.')}
   return j;
 }
-function apply(j){if(j.me)S.me=j.me;S.ver=num(j.version);if(j.stamp)S.stamp=j.stamp;S.users=j.users||[];if(S.list===undefined&&Array.isArray(j.list))S.list=j.list;S.fridges=j.fridges||[];S.items=j.items||[];S.err='';if(!access())S.users=[]}
+function apply(j){if(j.me)S.me=j.me;S.ver=num(j.version);if(j.stamp)S.stamp=j.stamp;if(Array.isArray(j.users))S.users=j.users;if(S.list===undefined&&Array.isArray(j.list))S.list=j.list;if(Array.isArray(j.fridges))S.fridges=j.fridges;if(Array.isArray(j.items))S.items=j.items;S.err='';if(!access())S.users=[]}
 // Wijzigingen gaan één voor één naar de server, in volgorde.
 function send(action,data,okMsg){
   writing++;
@@ -431,9 +432,9 @@ function lijstje(){
   const list=L.length?groups.map(([id,n,xs])=>`<section class="grp"><h2>${esc(n)}</h2>${xs.map(x=>`<div class="li${x.d?' dn':''}"><button class="chk" data-act="lchk" data-id="${esc(x.k)}" aria-pressed="${!!x.d}" aria-label="${x.d?'Niet meer afgevinkt':'Afvinken'}: ${esc(x.n)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button><b>${esc(x.n)}</b><div class="ctl"><button class="step" data-act="lq" data-d="-1" data-id="${esc(x.k)}" aria-label="Minder">−</button><span class="lq">${num(x.q)}</span><button class="step" data-act="lq" data-d="1" data-id="${esc(x.k)}" aria-label="Meer">+</button><button class="x" data-act="ldel" data-id="${esc(x.k)}" aria-label="Weghalen">×</button></div></div>`).join('')}</section>`).join(''):`<div class="lempty"><p><b>Je lijstje is nog leeg.</b></p><p class="note">Tik hieronder op een product om het toe te voegen, of neem in één keer alles van de bijvullijst over.</p></div>`;
   return`<div class="list"><section class="lhead"><div><h1>Los lijstje</h1><p class="note">Je eigen lijstje om bij te vullen, los van de voorraad in Fillr. Alleen jij ziet het.</p></div>
 ${L.length?`<p class="lsum"><b>${tot}</b> stuks te doen${done?` · ${done} afgevinkt`:''}</p>`:''}
-<div class="lact"><button class="ghost" data-act="lfrom">Neem bijvullijst over</button>${done?'<button class="ghost" data-act="lclean">Afgevinkt weghalen</button>':''}${L.length?`<button class="danger" data-act="lclear">${S.confirm==='lclear'?'Zeker? Tik nogmaals':'Leegmaken'}</button>`:''}</div></section>
+<div class="lact"><button class="prim" data-act="ljump">+ Product toevoegen</button><button class="ghost" data-act="lfrom">Neem bijvullijst over</button>${done?'<button class="ghost" data-act="lclean">Afgevinkt weghalen</button>':''}${L.length?`<button class="danger" data-act="lclear">${S.confirm==='lclear'?'Zeker? Tik nogmaals':'Leegmaken'}</button>`:''}</div></section>
 ${list}
-<section class="ladd"><h2>Toevoegen</h2>${fr.map(f=>{const open=S.open.l.has(f.id),its=itemsOf(f.id);return`<div class="card fr2${open?' open':''}"><button class="fh" data-act="tog" data-s="l" data-id="${esc(f.id)}" aria-expanded="${open}"><span><h2>${esc(f.name)}</h2><span class="sub">${its.length} ${its.length===1?'product':'producten'}</span></span>${CHEV}</button>${open?its.map(i=>{const x=inList(i.id);return`<button class="pick${x?' on':''}" data-act="ladd" data-id="${esc(i.id)}"><span>${esc(i.name)}</span><span>${x?`${num(x.q)} op lijstje · +1`:'+ Toevoegen'}</span></button>`}).join('')||'<p class="empty">Nog geen producten.</p>':''}</div>`}).join('')}
+<section class="ladd" id="ladd"><h2>Toevoegen</h2>${fr.map(f=>{const open=S.open.l.has(f.id),its=itemsOf(f.id);return`<div class="card fr2${open?' open':''}"><button class="fh" data-act="tog" data-s="l" data-id="${esc(f.id)}" aria-expanded="${open}"><span><h2>${esc(f.name)}</h2><span class="sub">${its.length} ${its.length===1?'product':'producten'}</span></span>${CHEV}</button>${open?its.map(i=>{const x=inList(i.id);return`<button class="pick${x?' on':''}" data-act="ladd" data-id="${esc(i.id)}"><span>${esc(i.name)}</span><span>${x?`${num(x.q)} op lijstje · +1`:'+ Toevoegen'}</span></button>`}).join('')||'<p class="empty">Nog geen producten.</p>':''}</div>`}).join('')}
 <form class="card form" data-form="lfree"><label>Iets anders<input name="name" required maxlength="60" placeholder="Bijv. citroenen"></label><label>Koelkast<select name="f"><option value="">Overig</option>${fr.map(f=>`<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('')}</select></label><label>Aantal<input name="q" type="number" min="1" inputmode="numeric" value="1"></label><button class="ghost">+ Toevoegen</button></form></section></div>`;
 }
 let listT=null;
@@ -497,6 +498,7 @@ document.addEventListener('click',async e=>{
   if(act==='tog'){const set=S.open[b.dataset.s];set.has(id)?set.delete(id):set.add(id);saveOpen(b.dataset.s);render();if(id==='__pos'&&set.has(id))send('posInfo');return}
   if(act==='togall'){const k=b.dataset.s,set=S.open[k],fr=fridges(),all=fr.every(f=>set.has(f.id));fr.forEach(f=>all?set.delete(f.id):set.add(f.id));saveOpen(k);render();return}
   if(act==='ladd')return laddItem(id,1);
+  if(act==='ljump'){document.getElementById('ladd')?.scrollIntoView({behavior:'smooth',block:'start'});return}
   if(act==='lchk'){setList((S.list||[]).map(x=>x.k===id?{...x,d:!x.d}:x));return}
   if(act==='lq'){setList((S.list||[]).map(x=>x.k===id?{...x,q:Math.max(1,num(x.q)+num(b.dataset.d))}:x));return}
   if(act==='ldel'){setList((S.list||[]).filter(x=>x.k!==id));return}
